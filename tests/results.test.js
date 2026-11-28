@@ -17,6 +17,7 @@ const mock = ({ canEdit, seed }) => {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.clock.install({ time: new Date(time) });
     if (!nodb) await p.addInitScript(mock, { canEdit, seed });
+    else await p.addInitScript(() => { window.claude = { use: async () => null }; });
     await p.goto(PAGE + '#results'); await p.clock.runFor(100);
     return p;
   };

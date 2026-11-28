@@ -15,9 +15,13 @@ Open `index.html` in a browser. There is no build step.
 
 ## Saved results
 
-The Results tab stores data using the database and user features of a claude.ai artifact.
-When the page is opened from a file, GitHub Pages or any other host, the number generator
-and schedule work, but results cannot be loaded or saved.
+Where results are stored depends on where the app runs.
+
+- **GitHub Pages, other hosts or a local file:** in the browser's local storage. Results stay on that
+  browser and device, other visitors don't see them, and clearing site data removes them.
+- **claude.ai artifact:** in the artifact's shared database.
+
+The two do not sync with each other.
 
 ## Tests
 
@@ -27,7 +31,7 @@ npx playwright install chromium
 npm test
 ```
 
-The tests run in Chromium. The results tests use a simulated database.
+The tests run in Chromium. Tests use a simulated database or the browser's local storage.
 
 ## Notes
 

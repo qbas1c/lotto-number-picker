@@ -177,7 +177,7 @@ input::-webkit-date-and-time-value{text-align:left}
       <h3>Past draws since Nov 26, 2026</h3>
       <div class="day" id="history"></div>
     </section>
-    <small>Results are added by this app's editors, not pulled automatically. Verify with official announcements before relying on them.</small>
+    <small id="sourceNote">Results are added by this app's editors, not pulled automatically. Verify with official announcements before relying on them.</small>
   </div>
 
   <small>Draws can be cancelled or moved, for example on holidays. Check official announcements.</small>
@@ -498,7 +498,9 @@ $("form").addEventListener("submit", async e => {
   } catch (err) {
     msg.textContent = err && err.code === "invalid_argument"
       ? "Not saved. Only the owner or an editor can add results."
-      : "Not saved. Check your connection and try again.";
+      : err && err.code === "storage_blocked"
+        ? "Not saved. This browser's storage is blocked or full."
+        : "Not saved. Check your connection and try again.";
   }
   $("save").disabled = false;
 });
@@ -548,11 +550,56 @@ function tick() {
 setInterval(tick, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 
+// Outside claude.ai there is no shared database, so results are kept in this browser.
+// Offers the same calls the page makes on the database.
+const STORE_KEY = "lotto-picker-results";
+function browserStore() {
+  try { localStorage.setItem(STORE_KEY + ":check", "1"); localStorage.removeItem(STORE_KEY + ":check"); }
+  catch { return null; }
+  let listener = null;
+  const read = () => {
+    try {
+      const data = JSON.parse(localStorage.getItem(STORE_KEY));
+      return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    } catch { return {}; }
+  };
+  const emit = () => listener && listener({
+    docs: Object.entries(read()).map(([id, value]) => ({ id, data: () => value })),
+    metadata: { fromCache: false }
+  });
+  // Re-read before each change so another open tab's entries are kept.
+  const change = edit => {
+    const data = read();
+    edit(data);
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+    catch { throw { code: "storage_blocked" }; }
+    emit();
+  };
+  addEventListener("storage", e => { if (e.key === STORE_KEY || e.key === null) emit(); });
+  const collection = {
+    orderBy: () => collection,
+    limit: () => collection,
+    onSnapshot: fn => { listener = fn; setTimeout(emit, 0); },
+    doc: id => ({
+      set: async value => change(data => { data[id] = value; }),
+      delete: async () => change(data => { delete data[id]; })
+    })
+  };
+  return { collection: () => collection };
+}
+
 async function connect() {
   showStore("Connecting to saved results…");
-  const [store, user] = window.claude?.use
-    ? await Promise.all([window.claude.use("db"), window.claude.use("user")]) : [null, null];
-  if (!store) { showStore("Saved results can't be loaded in this view. Open the app on claude.ai while signed in."); return; }
+  const hosted = Boolean(window.claude?.use);
+  const [store, user] = hosted
+    ? await Promise.all([window.claude.use("db"), window.claude.use("user")]) : [browserStore(), null];
+  if (!store) {
+    showStore(hosted
+      ? "Saved results can't be loaded in this view. Open the app on claude.ai while signed in."
+      : "This browser is blocking storage, so results can't be saved. Allow site data, then reload.");
+    return;
+  }
+  if (!hosted) $("sourceNote").textContent = "Results you enter are saved only in this browser. Other devices and visitors don't see them, and clearing site data removes them. They are not pulled automatically, so verify them with official announcements.";
   db = store;
   canEdit = user ? await user.canEdit() : true;
   $("entry").hidden = !canEdit;
