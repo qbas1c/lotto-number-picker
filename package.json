@@ -2,7 +2,7 @@
   "name": "lotto-number-picker",
   "private": true,
   "scripts": {
-    "test": "node tests/generator.test.js && node tests/schedule.test.js && node tests/results.test.js && node tests/mobile.test.js && node tests/max-number.test.js && node tests/backfill.test.js && node tests/browser-storage.test.js"
+    "test": "node tests/generator.test.js && node tests/schedule.test.js && node tests/results.test.js && node tests/mobile.test.js && node tests/max-number.test.js && node tests/backfill.test.js && node tests/browser-storage.test.js && node tests/duplicate.test.js"
   },
   "devDependencies": { "playwright": "1.63.0" }
 }

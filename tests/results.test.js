@@ -30,9 +30,10 @@ const mock = ({ canEdit, seed }) => {
   assert((await text(p, '#current')).includes('Awaiting result')); assert(!(await p.isDisabled('#save')));
   assert.strictEqual(await p.inputValue('#date'), '2026-11-26'); assert.strictEqual(await p.inputValue('#game'), '49');
   const submit = async v => { const parts = v.split(/[\s,\-]+/).filter(Boolean);
+    await p.$$eval('.num', n => n.forEach(e => e.value = ''));
     for (let i = 0; i < 6; i++) await p.locator('.num').nth(i).fill((parts[i] || '').replace(/^0(?=\d\d)/, ''));
     await p.click('#save'); return text(p, '#formMsg'); };
-  for (const [v, want] of [['', 'exactly 6'], ['1 2 3 4 5', 'exactly 6'], ['1 1 2 3 4 5', 'only once'], ['0 2 3 4 5 6', 'from 1 to 49'], ['1 2 3 4 5 50', 'exactly 6']])
+  for (const [v, want] of [['', 'exactly 6'], ['1 2 3 4 5', 'exactly 6'], ['01 01 02 03 04 05', 'exactly 6'], ['0 2 3 4 5 6', 'from 1 to 49'], ['1 2 3 4 5 50', 'exactly 6']])
     assert((await submit(v)).includes(want), v);
   assert.strictEqual(await p.evaluate(() => __docs.size), 0);
   assert((await submit('01-02-03-04-05-49')).includes('Saved 6/49'));

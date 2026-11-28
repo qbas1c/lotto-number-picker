@@ -330,11 +330,15 @@ function clock() {
   return { day, drawn, lastDrawn: drawn ? day : addDays(day, -1) };
 }
 
+// Numbers that occur more than once, each listed once.
+const repeated = nums => [...new Set(nums.filter((n, i) => nums.indexOf(n) !== i))];
+
 // Returns an error message, or "" when the six numbers are valid for the game.
 function checkNumbers(nums, max) {
   if (nums.length !== 6) return `Enter exactly 6 numbers. You entered ${nums.length}.`;
   if (nums.some(n => !Number.isInteger(n) || n < 1 || n > max)) return `Each number must be from 1 to ${max}.`;
-  if (new Set(nums).size !== 6) return "Each number can appear only once.";
+  const twice = repeated(nums);
+  if (twice.length) return `${twice.map(pad).join(", ")} repeated. Each number can be used only once.`;
   return "";
 }
 function parseNumbers(text) {
@@ -360,6 +364,16 @@ function enforceMax() {
   over.forEach(b => { b.value = ""; });
 }
 
+// Empty a box whose number is already in another box, and say where it is.
+function rejectRepeat(box) {
+  const value = Number(box.value);
+  const first = boxes.findIndex(b => b !== box && b.value && Number(b.value) === value);
+  if (!value || first < 0) return false;
+  $("formMsg").textContent = `${pad(value)} is already in box ${first + 1}. Each number can be used only once.`;
+  box.value = "";
+  return true;
+}
+
 // One box per number: jump ahead after two digits, step back on Backspace.
 boxes.forEach((box, i) => {
   box.addEventListener("input", () => {
@@ -372,8 +386,11 @@ boxes.forEach((box, i) => {
       box.value = "";
       return;
     }
-    if (box.value.length === 2 && boxes[i + 1]) boxes[i + 1].focus();
+    // Wait for two digits: a first "1" may be the start of 10, not a repeat of 01.
+    if (box.value.length === 2 && !rejectRepeat(box) && boxes[i + 1]) boxes[i + 1].focus();
   });
+  // A single digit is complete once the user moves to another box.
+  box.addEventListener("blur", e => { if (box.value.length === 1 && boxes.includes(e.relatedTarget)) rejectRepeat(box); });
   box.addEventListener("focus", () => box.select());
   box.addEventListener("keydown", e => {
     if (e.key === "Enter" && boxes[i + 1]) { e.preventDefault(); boxes[i + 1].focus(); }
@@ -387,6 +404,8 @@ boxes.forEach((box, i) => {
     if (nums.length !== 6 || nums.some(Number.isNaN)) { $("formMsg").textContent = "Not pasted. Copy exactly six numbers."; return; }
     const max = maxNumber(), bad = nums.filter(n => n < 1 || n > max);
     if (bad.length) { $("formMsg").textContent = `Not pasted. ${bad.join(", ")} not allowed. Use numbers from 1 to ${max}.`; return; }
+    const twice = repeated(nums);
+    if (twice.length) { $("formMsg").textContent = `Not pasted. ${twice.map(pad).join(", ")} repeated. Each number can be used only once.`; return; }
     boxes.forEach((b, k) => { b.value = pad(nums[k]); });
     boxes[5].focus();
   });
