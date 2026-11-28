@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lotto Number Picker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Layout: one column. Game toggle, six drawn balls, actions, then a bet-slip grid of the selected pool. */
+:root{
+  --bg:#eef2f7; --panel:#ffffff; --fg:#14213d; --muted:#52617a; --line:#cbd5e3;
+  --accent:#1d4ed8; --accent-fg:#ffffff; --ball:#ffc933; --ball-edge:#c98a00; --ball-fg:#1c1400; --face:#fffdf5;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0d1424; --panel:#172138; --fg:#eaf0fb; --muted:#9dabc6; --line:#2d3b59;
+  --accent:#7aa2ff; --accent-fg:#081022; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1424; --panel:#172138; --fg:#eaf0fb; --muted:#9dabc6; --line:#2d3b59;
+  --accent:#7aa2ff; --accent-fg:#081022; color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.5 var(--body);
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+main{max-width:34rem;margin:0 auto;display:flex;flex-direction:column;gap:24px}
+h1{font:700 2.5rem/1 var(--display);margin:0 0 6px}
+p{margin:0;color:var(--muted)}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+legend{padding:0;margin-bottom:8px;font-weight:600}
+.toggle{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.toggle label{position:relative;cursor:pointer}
+.toggle input{position:absolute;opacity:0;pointer-events:none}
+.toggle span{display:block;text-align:center;padding:10px 0;border-radius:8px;font:700 1.35rem/1.2 var(--display);font-variant-numeric:tabular-nums}
+@media (hover:hover){.toggle label:hover span{background:var(--bg)}}
+.toggle input:checked+span{background:var(--accent);color:var(--accent-fg)}
+.toggle input:focus-visible+span{outline:3px solid var(--fg);outline-offset:1px}
+.draw{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 16px;display:flex;flex-direction:column;gap:18px}
+h2{font:700 1.6rem/1.1 var(--display);margin:0}
+.balls{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.balls li{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
+  background:radial-gradient(circle at 35% 30%,#ffe58f,var(--ball) 55%,var(--ball-edge))}
+.balls b{width:66%;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:var(--face);color:var(--ball-fg);
+  font:700 clamp(1.05rem,5.5vw,1.75rem)/1 var(--display);font-variant-numeric:tabular-nums}
+.balls.drop li{animation:drop .35s ease-out backwards;animation-delay:calc(var(--i)*60ms)}
+@keyframes drop{from{transform:translateY(-14px) scale(.8);opacity:0}}
+@media (prefers-reduced-motion:reduce){.balls.drop li{animation:none}}
+.actions{display:flex;flex-wrap:wrap;gap:10px}
+button{font:600 1rem var(--body);padding:12px 18px;border-radius:10px;cursor:pointer;border:2px solid var(--accent)}
+button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+#generate{flex:1 1 12rem;background:var(--accent);color:var(--accent-fg)}
+#copy{flex:0 1 auto;background:transparent;color:var(--accent);min-width:9rem}
+.slip{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.1rem,1fr));gap:5px;margin:10px 0 0;padding:0;list-style:none}
+.slip li{text-align:center;padding:4px 0;border:1px solid var(--line);border-radius:6px;color:var(--muted);font:600 1rem var(--display);font-variant-numeric:tabular-nums}
+.slip li.on{background:var(--ball);border-color:var(--ball-edge);color:var(--ball-fg)}
+h3{font:600 1rem var(--body);margin:0}
+.toggle em{display:block;font:600 .7rem/1.2 var(--body);font-style:normal;min-height:.85rem}
+.sync{margin-bottom:10px;color:var(--fg)}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line)}
+th{font-weight:600;width:8rem}
+tr[aria-current]{background:var(--panel);box-shadow:inset 0 0 0 2px var(--accent)}
+small{color:var(--muted);font-size:.875rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:2px solid var(--line)}
+.tabs a{padding:10px;text-align:center;font-weight:600;color:var(--muted);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-2px}
+.tabs a[aria-current]{color:var(--accent);border-color:var(--accent)}
+.tabs a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
+.view{display:flex;flex-direction:column;gap:24px}
+.day{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+.result{display:flex;flex-direction:column;gap:6px}
+.result header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.result .balls{max-width:22rem;gap:6px}
+.result .balls b{font-size:clamp(1rem,4.5vw,1.35rem)}
+.result button{font-size:.875rem;padding:4px 14px;min-height:44px;background:transparent;color:var(--accent)}
+form{display:flex;flex-direction:column;gap:12px}
+form label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
+input,select{font:400 1rem var(--body);padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;min-width:0}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:12px}
+#save{background:var(--accent);color:var(--accent-fg)}
+button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
+body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+a,button,input,select,label{touch-action:manipulation}
+input,select,#save,#generate,#copy,.toggle span,.tabs a{min-height:48px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+.nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.nums input{padding:0;text-align:center;font:700 1.35rem var(--display);font-variant-numeric:tabular-nums}
+.hint{font-size:.875rem;margin-top:6px}
+@media (max-width:360px){h1{font-size:2.1rem}.draw{padding:16px 12px}.balls{gap:5px}}
+#formMsg,#storeMsg{color:var(--fg)}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Lotto Number Picker</h1>
+    <p>Games are synced to the draw schedule in Philippine time.</p>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#generate" id="tab-generate">Generate</a>
+    <a href="#results" id="tab-results">Results</a>
+  </nav>
+
+  <div class="view" id="view-generate">
+
+  <fieldset>
+    <legend>Game</legend>
+    <p class="sync" id="sync" aria-live="polite"></p>
+    <div class="toggle" id="toggle"></div>
+  </fieldset>
+
+  <section class="draw" aria-labelledby="gameName">
+    <div>
+      <h2 id="gameName"></h2>
+      <p id="range"></p>
+      <p id="next"></p>
+    </div>
+    <ol class="balls" id="balls" aria-label="Your numbers"></ol>
+    <div class="actions">
+      <button type="button" id="generate">Generate numbers</button>
+      <button type="button" id="copy">Copy numbers</button>
+    </div>
+    <p id="status" role="status" hidden></p>
+  </section>
+
+  <section>
+    <h3>Your picks on the number grid</h3>
+    <ul class="slip" id="slip" aria-hidden="true"></ul>
+  </section>
+
+  <section>
+    <h3>Weekly draw schedule, 9:00 PM</h3>
+    <table><tbody id="week"></tbody></table>
+  </section>
+
+  </div>
+
+  <div class="view" id="view-results" hidden>
+    <p id="storeMsg" role="status" hidden></p>
+    <section class="draw">
+      <div>
+        <h2 id="currentTitle"></h2>
+        <p>Saved results appear here as soon as they are entered.</p>
+      </div>
+      <div class="day" id="current"></div>
+    </section>
+
+    <section class="draw" id="entry" hidden>
+      <div>
+        <h2>Enter a result</h2>
+        <p id="entryHelp"></p>
+      </div>
+      <form id="form" novalidate>
+        <div class="pair">
+          <label>Draw date<input type="date" id="date"></label>
+          <label>Game<select id="game"></select></label>
+        </div>
+        <fieldset id="numbers">
+          <legend>Winning numbers</legend>
+          <div class="nums">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="next" aria-label="Winning number 1 of 6">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="next" aria-label="Winning number 2 of 6">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="next" aria-label="Winning number 3 of 6">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="next" aria-label="Winning number 4 of 6">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="next" aria-label="Winning number 5 of 6">
+            <input type="text" class="num" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" enterkeyhint="done" aria-label="Winning number 6 of 6">
+          </div>
+          <p class="hint" id="hint">Type two digits for each, such as 05. You can also paste all six.</p>
+        </fieldset>
+        <button type="submit" id="save">Save result</button>
+        <p id="formMsg" role="status"></p>
+      </form>
+    </section>
+
+    <section>
+      <h3>Past draws since Nov 26, 2026</h3>
+      <div class="day" id="history"></div>
+    </section>
+    <small>Results are added by this app's editors, not pulled automatically. Verify with official announcements before relying on them.</small>
+  </div>
+
+  <small>Draws can be cancelled or moved, for example on holidays. Check official announcements.</small>
+  <small>For fun only. Numbers are random and do not improve your chance of winning. Not affiliated with any lottery operator.</small>
+</main>
+
+<script>
+const GAMES = [
+  { max: 58, name: "Ultra Lotto 6/58", days: [0, 2, 5] },
+  { max: 55, name: "Grand Lotto 6/55", days: [1, 3, 6] },
+  { max: 49, name: "Super Lotto 6/49", days: [0, 2, 4] },
+  { max: 45, name: "Mega Lotto 6/45", days: [1, 3, 5] },
+  { max: 42, name: "Lotto 6/42", days: [2, 4, 6] }
+];
+
+// Unbiased random integer from 0 to n-1 (rejection sampling).
+function randomBelow(n) {
+  const limit = Math.floor(4294967296 / n) * n;
+  const buf = new Uint32Array(1);
+  do { crypto.getRandomValues(buf); } while (buf[0] >= limit);
+  return buf[0] % n;
+}
+
+// Six different numbers from 1 to max, sorted ascending.
+function drawNumbers(max, count = 6) {
+  const pool = Array.from({ length: max }, (_, i) => i + 1);
+  for (let i = 0; i < count; i++) {
+    const j = i + randomBelow(max - i);
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, count).sort((a, b) => a - b);
+}
+
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const picks = {};            // last numbers generated for each game
+let game = GAMES[0];
+
+const DRAW_HOUR = 21;        // 9:00 PM Philippine time
+const DAY_MS = 86400000;
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// Philippine time is UTC+8 all year, so read the shifted date with the UTC getters.
+// From 9:00 PM onward the next day's draw is the upcoming one.
+function schedule(now = Date.now()) {
+  const manila = new Date(now + 8 * 3600000);
+  const passed = manila.getUTCHours() >= DRAW_HOUR;
+  const date = passed ? new Date(manila.getTime() + DAY_MS) : manila;
+  const day = date.getUTCDay();
+  return { passed, day, date, key: date.toISOString().slice(0, 10), games: GAMES.filter(g => g.days.includes(day)) };
+}
+const dateLabel = d => `${DAY_NAMES[d.getUTCDay()]}, ${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+let today = schedule();
+
+$("toggle").innerHTML = GAMES.map(g =>
+  `<label title="${g.name}"><input type="radio" name="game" id="g${g.max}" value="${g.max}"><span>6/${g.max}<em></em></span></label>`
+).join("");
+
+function renderSchedule() {
+  const when = today.passed ? "tomorrow" : "today";
+  $("sync").textContent = `${today.passed ? "Today's 9:00 PM draw time has passed. Showing tomorrow" : "Today"}, ${dateLabel(today.date)}: ${today.games.map(g => "6/" + g.max).join(", ")} at 9:00 PM.`;
+  for (const g of GAMES) {
+    $("g" + g.max).parentElement.querySelector("em").textContent =
+      g.days.includes(today.day) ? when[0].toUpperCase() + when.slice(1) : "";
+  }
+  $("week").innerHTML = [1, 2, 3, 4, 5, 6, 0].map(d =>
+    `<tr ${d === today.day ? 'aria-current="date"' : ""}><th scope="row">${DAY_NAMES[d]}</th><td>${GAMES.filter(g => g.days.includes(d)).map(g => "6/" + g.max).join(", ")}</td></tr>`
+  ).join("");
+}
+
+function nextDrawText(g) {
+  let offset = 0;
+  while (!g.days.includes((today.day + offset) % 7)) offset++;
+  const date = new Date(today.date.getTime() + offset * DAY_MS);
+  const fromNow = offset + (today.passed ? 1 : 0);
+  const label = fromNow === 0 ? "today" : fromNow === 1 ? "tomorrow" : dateLabel(date);
+  return `Next scheduled draw: ${label}, 9:00 PM`;
+}
+
+function render(animate) {
+  const nums = picks[game.max];
+  $("gameName").textContent = game.name;
+  $("range").textContent = `6 different numbers from 1 to ${game.max}`;
+  $("next").textContent = nextDrawText(game);
+  const balls = $("balls");
+  balls.classList.remove("drop");
+  balls.innerHTML = nums.map((n, i) => `<li style="--i:${i}"><b>${pad(n)}</b></li>`).join("");
+  if (animate) { void balls.offsetWidth; balls.classList.add("drop"); }
+  $("slip").innerHTML = Array.from({ length: game.max }, (_, i) =>
+    `<li class="${nums.includes(i + 1) ? "on" : ""}">${pad(i + 1)}</li>`).join("");
+  $("copy").textContent = "Copy numbers";
+  $("status").hidden = true;
+}
+
+function generate() { picks[game.max] = drawNumbers(game.max); render(true); }
+
+$("toggle").addEventListener("change", e => {
+  game = GAMES.find(g => g.max === Number(e.target.value));
+  picks[game.max] ? render(true) : generate();
+});
+$("generate").addEventListener("click", generate);
+$("copy").addEventListener("click", async () => {
+  const text = `${game.name}: ${picks[game.max].map(pad).join(" - ")}`;
+  try {
+    await navigator.clipboard.writeText(text);
+    $("copy").textContent = "Copied";
+  } catch {
+    $("status").textContent = `Copying is blocked here. Select and copy: ${text}`;
+    $("status").hidden = false;
+  }
+});
+
+// Select the first game of the upcoming draw day.
+function selectScheduled() {
+  game = today.games[0];
+  $("g" + game.max).checked = true;
+  renderSchedule();
+  picks[game.max] ? render(true) : generate();
+}
+
+// When the draw day rolls over (at 9:00 PM Philippine time), sync again.
+function sync() {
+  const latest = schedule();
+  const newDay = latest.key !== today.key;
+  const changed = newDay || latest.passed !== today.passed;
+  today = latest;
+  if (newDay) selectScheduled();
+  else if (changed) { renderSchedule(); $("next").textContent = nextDrawText(game); }
+}
+setInterval(sync, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+
+selectScheduled();
+
+// ---------- Results ----------
+const START = "2026-11-26";   // first draw date that is stored
+let saved = new Map();        // "YYYY-MM-DD-max" -> numbers
+let loaded = false, db = null, canEdit = false, clockKey = "";
+let replaceArmed = "", removeArmed = "";
+
+const addDays = (key, n) => new Date(Date.parse(key + "T00:00:00Z") + n * DAY_MS).toISOString().slice(0, 10);
+const gamesOn = key => GAMES.filter(g => g.days.includes(new Date(key + "T00:00:00Z").getUTCDay()));
+const longDate = key => dateLabel(new Date(key + "T00:00:00Z"));
+
+function clock() {
+  const m = new Date(Date.now() + 8 * 3600000);
+  const day = m.toISOString().slice(0, 10);
+  const drawn = m.getUTCHours() >= DRAW_HOUR;
+  return { day, drawn, lastDrawn: drawn ? day : addDays(day, -1) };
+}
+
+// Returns an error message, or "" when the six numbers are valid for the game.
+function checkNumbers(nums, max) {
+  if (nums.length !== 6) return `Enter exactly 6 numbers. You entered ${nums.length}.`;
+  if (nums.some(n => !Number.isInteger(n) || n < 1 || n > max)) return `Each number must be from 1 to ${max}.`;
+  if (new Set(nums).size !== 6) return "Each number can appear only once.";
+  return "";
+}
+function parseNumbers(text) {
+  const t = text.trim();
+  if (!t) return [];
+  return t.split(/[\s,\-–]+/).map(x => /^\d{1,2}$/.test(x) ? Number(x) : NaN);
+}
+
+const boxes = [...document.querySelectorAll(".num")];
+const typed = () => boxes.some(b => b.value);
+const entered = () => boxes.filter(b => b.value).map(b => Number(b.value));
+const clearBoxes = () => boxes.forEach(b => { b.value = ""; });
+
+const maxNumber = () => Number($("game").value) || 58;
+
+// Empty any box holding a number the selected game does not have.
+function enforceMax() {
+  const max = maxNumber();
+  $("hint").textContent = `Type two digits for each, from 01 to ${max}. You can also paste all six.`;
+  const over = boxes.filter(b => Number(b.value) > max);
+  if (!over.length) return;
+  $("formMsg").textContent = `Removed ${over.map(b => b.value).join(", ")}. The highest number in 6/${max} is ${max}.`;
+  over.forEach(b => { b.value = ""; });
+}
+
+// One box per number: jump ahead after two digits, step back on Backspace.
+boxes.forEach((box, i) => {
+  box.addEventListener("input", () => {
+    disarm();
+    box.value = box.value.replace(/\D/g, "").slice(0, 2);
+    const max = maxNumber();
+    // Clear the whole box so a leftover digit cannot join the next one typed.
+    if (box.value === "00" || Number(box.value) > max) {
+      $("formMsg").textContent = `${box.value} is not allowed. Enter a number from 01 to ${max}.`;
+      box.value = "";
+      return;
+    }
+    if (box.value.length === 2 && boxes[i + 1]) boxes[i + 1].focus();
+  });
+  box.addEventListener("focus", () => box.select());
+  box.addEventListener("keydown", e => {
+    if (e.key === "Enter" && boxes[i + 1]) { e.preventDefault(); boxes[i + 1].focus(); }
+    else if (e.key === "Backspace" && !box.value && boxes[i - 1]) { e.preventDefault(); boxes[i - 1].focus(); }
+  });
+  box.addEventListener("paste", e => {
+    const nums = parseNumbers(e.clipboardData.getData("text"));
+    if (nums.length < 2) return;
+    e.preventDefault();
+    disarm();
+    if (nums.length !== 6 || nums.some(Number.isNaN)) { $("formMsg").textContent = "Not pasted. Copy exactly six numbers."; return; }
+    const max = maxNumber(), bad = nums.filter(n => n < 1 || n > max);
+    if (bad.length) { $("formMsg").textContent = `Not pasted. ${bad.join(", ")} not allowed. Use numbers from 1 to ${max}.`; return; }
+    boxes.forEach((b, k) => { b.value = pad(nums[k]); });
+    boxes[5].focus();
+  });
+});
+
+function el(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function resultRow(date, g) {
+  const id = `${date}-${g.max}`, nums = saved.get(id), now = clock();
+  const row = el("div", undefined, "result"), head = el("header");
+  head.append(el("h3", g.name));
+  row.append(head);
+  if (nums) {
+    if (canEdit) {
+      const b = el("button", removeArmed === id ? "Confirm remove" : "Remove");
+      b.type = "button"; b.dataset.remove = id;
+      b.setAttribute("aria-label", `${b.textContent} ${g.name}, ${longDate(date)}`);
+      head.append(b);
+    }
+    const list = el("ol", undefined, "balls");
+    for (const n of nums) { const li = el("li"); li.append(el("b", pad(n))); list.append(li); }
+    row.append(list);
+  } else {
+    row.append(el("p", !loaded ? "Saved result not loaded yet." :
+      date > now.day || (date === now.day && !now.drawn) ? "Draws at 9:00 PM." : "Awaiting result. Nothing saved yet."));
+  }
+  return row;
+}
+
+function renderResults() {
+  const now = clock();
+  const current = now.day < START ? START : now.day;
+  $("currentTitle").textContent = `${current === now.day ? (now.drawn ? "Tonight" : "Today") : "First draw"}, ${longDate(current)}`;
+  $("current").replaceChildren(...gamesOn(current).map(g => resultRow(current, g)));
+
+  const history = [];
+  const oldest = addDays(current, -365) > START ? addDays(current, -365) : START;
+  for (let d = addDays(current, -1); d >= oldest; d = addDays(d, -1)) {
+    const block = el("section", undefined, "draw");
+    block.append(el("h2", longDate(d)), ...gamesOn(d).map(g => resultRow(d, g)));
+    history.push(block);
+  }
+  $("history").replaceChildren(...(history.length ? history : [el("p", "No past draws yet. Tonight's draw is the first one stored.")]));
+}
+
+function fillGames(preferred) {
+  const date = $("date").value;
+  const open = date >= START && date <= clock().lastDrawn;
+  const games = open ? gamesOn(date) : [];
+  $("game").replaceChildren(...games.map(g => { const o = el("option", g.name); o.value = g.max; return o; }));
+  const pick = games.find(g => g.max === preferred) || games.find(g => !saved.has(`${date}-${g.max}`)) || games[0];
+  if (pick) $("game").value = pick.max;
+  enforceMax();
+}
+
+function disarm() { replaceArmed = ""; $("save").textContent = "Save result"; $("formMsg").textContent = ""; }
+
+// Enable entry only for draws that have already happened.
+function setupForm() {
+  const { lastDrawn } = clock();
+  const open = lastDrawn >= START;
+  for (const id of ["date", "game", "numbers", "save"]) $(id).disabled = !open || !loaded;
+  $("date").min = START;
+  $("date").max = open ? lastDrawn : START;
+  $("entryHelp").textContent = open
+    ? "Type the six winning numbers for a finished draw."
+    : "Entry opens tonight, Thursday, Nov 26, at 9:00 PM.";
+  if (!$("date").value || $("date").dataset.last !== lastDrawn) {
+    if (!typed()) { $("date").value = open ? lastDrawn : START; disarm(); }
+    $("date").dataset.last = lastDrawn;
+    fillGames(typed() ? Number($("game").value) : undefined);
+  }
+}
+
+$("date").addEventListener("change", () => { disarm(); fillGames(); });
+$("game").addEventListener("change", () => { disarm(); enforceMax(); });
+
+$("form").addEventListener("submit", async e => {
+  e.preventDefault();
+  const date = $("date").value, max = Number($("game").value), msg = $("formMsg");
+  if (!(date >= START && date <= clock().lastDrawn)) { msg.textContent = "Pick a date from Nov 26, 2026 onward whose 9:00 PM draw has finished."; return; }
+  if (!gamesOn(date).some(g => g.max === max)) { msg.textContent = "Choose a game."; return; }
+  const numbers = entered();
+  const problem = checkNumbers(numbers, max);
+  if (problem) { msg.textContent = problem; return; }
+  const id = `${date}-${max}`, old = saved.get(id);
+  if (old && replaceArmed !== id) {
+    replaceArmed = id;
+    $("save").textContent = "Replace result";
+    msg.textContent = `Already saved: ${old.map(pad).join(" ")}. Press Replace result to overwrite it.`;
+    return;
+  }
+  $("save").disabled = true; msg.textContent = "Saving…";
+  try {
+    await db.collection("results").doc(id).set({ date, game: max, numbers, savedAt: new Date().toISOString() });
+    clearBoxes(); disarm(); fillGames();
+    msg.textContent = `Saved 6/${max} for ${longDate(date)}.`;
+  } catch (err) {
+    msg.textContent = err && err.code === "invalid_argument"
+      ? "Not saved. Only the owner or an editor can add results."
+      : "Not saved. Check your connection and try again.";
+  }
+  $("save").disabled = false;
+});
+
+$("view-results").addEventListener("click", async e => {
+  const button = e.target.closest("[data-remove]");
+  if (!button) return;
+  const id = button.dataset.remove;
+  if (removeArmed !== id) { removeArmed = id; renderResults(); document.querySelector(`[data-remove="${id}"]`).focus(); return; }
+  removeArmed = "";
+  try { await db.collection("results").doc(id).delete(); }
+  catch { showStore("The result was not removed. Try again."); }
+  renderResults();
+});
+
+function showStore(text) { $("storeMsg").textContent = text; $("storeMsg").hidden = !text; }
+
+function showView() {
+  const name = location.hash === "#results" ? "results" : "generate";
+  for (const v of ["generate", "results"]) {
+    $("view-" + v).hidden = v !== name;
+    v === name ? $("tab-" + v).setAttribute("aria-current", "page") : $("tab-" + v).removeAttribute("aria-current");
+  }
+}
+addEventListener("hashchange", showView);
+
+function tick() {
+  const now = clock(), key = now.day + now.drawn;
+  if (key === clockKey) return;
+  clockKey = key;
+  renderResults();
+  if (db && canEdit) setupForm();
+}
+setInterval(tick, 15000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+
+async function connect() {
+  showStore("Connecting to saved results…");
+  const [store, user] = window.claude?.use
+    ? await Promise.all([window.claude.use("db"), window.claude.use("user")]) : [null, null];
+  if (!store) { showStore("Saved results can't be loaded in this view. Open the app on claude.ai while signed in."); return; }
+  db = store;
+  canEdit = user ? await user.canEdit() : true;
+  $("entry").hidden = !canEdit;
+  const timer = setTimeout(() => showStore("Saved results can't be reached yet. Still trying."), 10000);
+  db.collection("results").orderBy("date", "desc").limit(1000).onSnapshot(snap => {
+    const next = new Map();
+    for (const doc of snap.docs) {
+      const d = doc.data(), g = d && GAMES.find(x => x.max === d.game);
+      if (g && doc.id === `${d.date}-${g.max}` && d.date >= START && Array.isArray(d.numbers) && !checkNumbers(d.numbers, g.max)) next.set(doc.id, d.numbers);
+    }
+    saved = next;
+    const first = !loaded;
+    loaded = true;
+    if (!snap.metadata.fromCache) { clearTimeout(timer); showStore(""); }
+    renderResults();
+    if (canEdit) { setupForm(); if (first) fillGames(); }
+  }, () => { clearTimeout(timer); showStore("Saved results are unavailable right now. Reopen the app to try again."); });
+}
+
+showView();
+tick();
+connect();
+</script>
+</body>
+</html>
