@@ -184,6 +184,8 @@ input::-webkit-date-and-time-value{text-align:left}
   <small>For fun only. Numbers are random and do not improve your chance of winning. Not affiliated with any lottery operator.</small>
 </main>
 
+<script src="firebase-config.js"></script>
+<script src="firebase-store.js"></script>
 <script>
 const GAMES = [
   { max: 58, name: "Ultra Lotto 6/58", days: [0, 2, 5] },
@@ -607,20 +609,36 @@ function browserStore() {
   return { collection: () => collection };
 }
 
+// Called by shared storage when the signed-in account gains or loses edit access.
+function setEditor(allowed) {
+  canEdit = allowed;
+  $("entry").hidden = !allowed;
+  if (!allowed) { removeArmed = ""; clearBoxes(); disarm(); }
+  renderResults();
+  if (allowed) { setupForm(); if (loaded) fillGames(typed() ? Number($("game").value) : undefined); }
+}
+
 async function connect() {
   showStore("Connecting to saved results…");
   const hosted = Boolean(window.claude?.use);
-  const [store, user] = hosted
-    ? await Promise.all([window.claude.use("db"), window.claude.use("user")]) : [browserStore(), null];
+  // Outside claude.ai, use shared storage when it is configured, otherwise this browser's storage.
+  const shared = !hosted && Boolean(window.createCloudStore && window.firebaseConfig);
+  let store = null, user = null;
+  if (hosted) [store, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
+  else if (shared) {
+    try { store = await window.createCloudStore(window.firebaseConfig); }
+    catch { showStore("Shared results can't be loaded. Check your connection, then reload."); return; }
+  } else store = browserStore();
   if (!store) {
     showStore(hosted
       ? "Saved results can't be loaded in this view. Open the app on claude.ai while signed in."
       : "This browser is blocking storage, so results can't be saved. Allow site data, then reload.");
     return;
   }
-  if (!hosted) $("sourceNote").textContent = "Results you enter are saved only in this browser. Other devices and visitors don't see them, and clearing site data removes them. They are not pulled automatically, so verify them with official announcements.";
+  if (shared) $("sourceNote").textContent = "Results are shared with everyone who opens this link. Only approved accounts can change them. They are not pulled automatically, so verify them with official announcements.";
+  else if (!hosted) $("sourceNote").textContent = "Results you enter are saved only in this browser. Other devices and visitors don't see them, and clearing site data removes them. They are not pulled automatically, so verify them with official announcements.";
   db = store;
-  canEdit = user ? await user.canEdit() : true;
+  canEdit = shared ? false : user ? await user.canEdit() : true;
   $("entry").hidden = !canEdit;
   const timer = setTimeout(() => showStore("Saved results can't be reached yet. Still trying."), 10000);
   db.collection("results").orderBy("date", "desc").limit(1000).onSnapshot(snap => {
@@ -636,6 +654,7 @@ async function connect() {
     renderResults();
     if (canEdit) { setupForm(); if (first) fillGames(); }
   }, () => { clearTimeout(timer); showStore("Saved results are unavailable right now. Reopen the app to try again."); });
+  if (shared) store.start(setEditor);
 }
 
 showView();

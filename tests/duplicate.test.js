@@ -4,6 +4,7 @@ const assert = require('assert');
 (async () => {
   const b = await chromium.launch(); const errors = [];
   const ctx = await b.newContext({ ...devices['Pixel 7'] }); const p = await ctx.newPage();
+  await p.addInitScript(() => { window.firebaseConfig = null; });
   p.on('pageerror', e => errors.push(e.message));
   await p.clock.install({ time: new Date('2026-11-28T22:00:00+08:00') });
   await p.goto(PAGE + '#results'); await p.clock.runFor(100);

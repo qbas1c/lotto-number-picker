@@ -4,7 +4,7 @@ const assert = require('assert');
 const KEY = 'lotto-picker-results';
 (async () => {
   const b = await chromium.launch(); const errors = [];
-  const context = async () => b.newContext({ ...devices['Pixel 7'] });
+  const context = async () => { const c = await b.newContext({ ...devices['Pixel 7'] }); await c.addInitScript(() => { window.firebaseConfig = null; }); return c; };
   const open = async ctx => {
     const p = await ctx.newPage(); p.on('pageerror', e => errors.push(e.message));
     await p.clock.install({ time: new Date('2026-11-28T12:20:00+08:00') });

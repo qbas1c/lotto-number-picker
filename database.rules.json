@@ -1,0 +1,34 @@
+{
+  "rules": {
+    "results": {
+      ".read": true,
+      "$id": {
+        ".write": "auth !== null && root.child('editors').child(auth.uid).val() === true",
+        ".validate": "newData.hasChildren(['date', 'game', 'numbers', 'savedAt']) && (($id === newData.child('date').val() + '-58' && newData.child('game').val() === 58) || ($id === newData.child('date').val() + '-55' && newData.child('game').val() === 55) || ($id === newData.child('date').val() + '-49' && newData.child('game').val() === 49) || ($id === newData.child('date').val() + '-45' && newData.child('game').val() === 45) || ($id === newData.child('date').val() + '-42' && newData.child('game').val() === 42))",
+        "date": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "game": {
+          ".validate": "newData.isNumber()"
+        },
+        "numbers": {
+          ".validate": "newData.hasChildren(['0', '1', '2', '3', '4', '5']) && newData.child('0').val() !== newData.child('1').val() && newData.child('0').val() !== newData.child('2').val() && newData.child('0').val() !== newData.child('3').val() && newData.child('0').val() !== newData.child('4').val() && newData.child('0').val() !== newData.child('5').val() && newData.child('1').val() !== newData.child('2').val() && newData.child('1').val() !== newData.child('3').val() && newData.child('1').val() !== newData.child('4').val() && newData.child('1').val() !== newData.child('5').val() && newData.child('2').val() !== newData.child('3').val() && newData.child('2').val() !== newData.child('4').val() && newData.child('2').val() !== newData.child('5').val() && newData.child('3').val() !== newData.child('4').val() && newData.child('3').val() !== newData.child('5').val() && newData.child('4').val() !== newData.child('5').val()",
+          "$position": {
+            ".validate": "$position.matches(/^[0-5]$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= newData.parent().parent().child('game').val() && newData.val() % 1 === 0"
+          }
+        },
+        "savedAt": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "editors": {
+      "$uid": {
+        ".read": "auth !== null && auth.uid === $uid"
+      }
+    }
+  }
+}
