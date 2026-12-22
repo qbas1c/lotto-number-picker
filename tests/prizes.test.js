@@ -33,16 +33,17 @@ const FEED = {
   assert(/Verify with PCSO/.test(await p.locator('#prizeNote').innerText()));
   // selected game (Tue = 6/58, 6/49, 6/42) shows in the draw card and is highlighted
   assert.strictEqual(await p.locator('#prizes li[aria-current]').count(), 1);
-  assert((await p.locator('#prize').innerText()).includes('\u20B1769,130,997'));
+  assert((await p.locator('#heroAmt').innerText()).includes('\u20B1769,130,997'));
   await p.click('label:has(#g42)');
-  assert((await p.locator('#prize').innerText()).includes('reset after a win on Dec 19, 2026'));
+  assert.strictEqual(await p.locator('#heroAmt').innerText(), 'Jackpot reset');
+  assert((await p.locator('#heroNote').innerText()).includes('Won on Dec 19, 2026'));
   assert((await p.locator('#prizes li[aria-current] b').innerText()) === '6/42');
 
   // 2. network failure: no crash, clear message, card line hidden
   p = await open(r => r.abort());
   assert.strictEqual(await p.locator('#prizes li').count(), 0);
   assert(/could not be loaded/.test(await p.locator('#prizeNote').innerText()));
-  assert(await p.locator('#prize').isHidden());
+  assert(await p.locator('#heroAmt').isHidden());
   assert(await p.locator('#generate').isEnabled());
 
   // 3. junk data is ignored, markup is never injected
