@@ -85,6 +85,13 @@ input::-webkit-date-and-time-value{text-align:left}
 .nums{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 .nums input{padding:0;text-align:center;font:700 1.35rem var(--display);font-variant-numeric:tabular-nums}
 .hint{font-size:.875rem;margin-top:6px}
+.prizes{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column}
+.prizes li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line)}
+.prizes li[aria-current]{color:var(--accent)}
+.prizes b{font:700 1.1rem var(--display)}
+.prizes .amt{text-align:right;font:700 1.25rem var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.prizes small{grid-column:1/-1;color:var(--muted)}
+#prize{font-weight:600;font-variant-numeric:tabular-nums}
 @media (max-width:360px){h1{font-size:2.1rem}.draw{padding:16px 12px}.balls{gap:5px}}
 #formMsg,#storeMsg{color:var(--fg)}
 </style>
@@ -115,6 +122,7 @@ input::-webkit-date-and-time-value{text-align:left}
       <h2 id="gameName"></h2>
       <p id="range"></p>
       <p id="next"></p>
+      <p id="prize" hidden></p>
     </div>
     <ol class="balls" id="balls" aria-label="Your numbers"></ol>
     <div class="actions">
@@ -122,6 +130,12 @@ input::-webkit-date-and-time-value{text-align:left}
       <button type="button" id="copy">Copy numbers</button>
     </div>
     <p id="status" role="status" hidden></p>
+  </section>
+
+  <section aria-labelledby="prizeHead">
+    <h3 id="prizeHead">Jackpot prizes</h3>
+    <p class="hint" id="prizeNote" role="status">Loading jackpot amounts…</p>
+    <ul class="prizes" id="prizes"></ul>
   </section>
 
   <section>
@@ -265,6 +279,7 @@ function render(animate) {
   $("gameName").textContent = game.name;
   $("range").textContent = `6 different numbers from 1 to ${game.max}`;
   $("next").textContent = nextDrawText(game);
+  if (typeof renderPrizes === "function") renderPrizes();
   const balls = $("balls");
   balls.classList.remove("drop");
   balls.innerHTML = nums.map((n, i) => `<li style="--i:${i}"><b>${pad(n)}</b></li>`).join("");
@@ -273,6 +288,69 @@ function render(animate) {
     `<li class="${nums.includes(i + 1) ? "on" : ""}">${pad(i + 1)}</li>`).join("");
   $("copy").textContent = "Copy numbers";
   $("status").hidden = true;
+}
+
+// ---------- Jackpot prizes ----------
+// Latest published jackpot per game, read from a public third-party copy of PCSO results.
+// Each draw row holds the jackpot of that draw, so the amount shown is the one at the last draw.
+const PRIZE_URL = max => `https://raw.githubusercontent.com/kimken147/pcso-results-data/main/data/results/6-${max}.json`;
+const peso = n => "\u20B1" + Math.round(n).toLocaleString("en-US");
+let prizes = {};            // max -> { date, jackpot, winners }
+let prizesLoaded = 0;       // ms timestamp of the last successful refresh
+let prizesFailed = false;
+
+function latestDraw(json) {
+  const rows = Array.isArray(json && json.draws) ? json.draws : [];
+  let best = null;
+  for (const r of rows) {
+    const jackpot = Number(r && r.jackpot), winners = Number(r && r.winners);
+    if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !Number.isFinite(jackpot) || jackpot <= 0) continue;
+    if (!best || r.date > best.date) best = { date: r.date, jackpot, winners: Number.isFinite(winners) ? winners : 0 };
+  }
+  return best;
+}
+const shortDate = key => { const [y, m, d] = key.split("-").map(Number); return `${MONTHS[m - 1]} ${d}, ${y}`; };
+
+function prizeLine(g) {
+  const p = prizes[g.max];
+  if (!p) return "";
+  return p.winners > 0
+    ? `Won on ${shortDate(p.date)}, so the jackpot has reset.`
+    : `Jackpot at the ${shortDate(p.date)} draw. No winner, so the next draw is higher.`;
+}
+
+function renderPrizes() {
+  const have = GAMES.filter(g => prizes[g.max]);
+  $("prizes").innerHTML = have.map(g => {
+    const p = prizes[g.max];
+    return `<li ${g.max === game.max ? 'aria-current="true"' : ""}><b>6/${g.max}</b><span class="amt">${peso(p.jackpot)}</span><small>${prizeLine(g)}</small></li>`;
+  }).join("");
+  const note = $("prizeNote");
+  if (!have.length) {
+    note.textContent = prizesFailed ? "Jackpot amounts could not be loaded. Check your connection and try again later." : "Loading jackpot amounts…";
+  } else {
+    const t = new Date(prizesLoaded).toLocaleTimeString("en-PH", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" });
+    note.textContent = `Checked ${t} Philippine time. Amounts are from a third-party copy of PCSO results and may lag. Verify with PCSO before you play.`;
+  }
+  const line = $("prize"), p = prizes[game.max];
+  line.hidden = !p;
+  if (p) line.textContent = p.winners > 0 ? `Jackpot reset after a win on ${shortDate(p.date)}` : `Jackpot: ${peso(p.jackpot)} as of ${shortDate(p.date)}`;
+}
+
+async function loadPrizes() {
+  const results = await Promise.all(GAMES.map(async g => {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 8000);
+    try {
+      const res = await fetch(PRIZE_URL(g.max), { signal: ctl.signal, cache: "no-cache" });
+      if (!res.ok) throw new Error(res.status);
+      return [g.max, latestDraw(await res.json())];
+    } catch { return [g.max, null]; }
+    finally { clearTimeout(timer); }
+  }));
+  let ok = 0;
+  for (const [max, p] of results) if (p) { prizes[max] = p; ok++; }
+  if (ok) { prizesLoaded = Date.now(); prizesFailed = false; } else prizesFailed = true;
+  renderPrizes();
 }
 
 function generate() { picks[game.max] = drawNumbers(game.max); render(true); }
@@ -314,6 +392,9 @@ setInterval(sync, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 
 selectScheduled();
+loadPrizes();
+setInterval(loadPrizes, 30 * 60 * 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - prizesLoaded > 5 * 60 * 1000) loadPrizes(); });
 
 // ---------- Results ----------
 const START = "2026-11-26";   // first draw date that is stored
