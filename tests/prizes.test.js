@@ -23,7 +23,7 @@ const FEED = {
 
   // 1. all five games, newest draw chosen, winners handled
   let p = await open(ok);
-  assert.strictEqual(await p.locator('#prizes li').count(), 5);
+  assert.strictEqual(await p.locator('#prizes li:not(.pending)').count(), 5);
   const txt = await p.locator('#prizes').innerText();
   assert(txt.includes('\u20B1769,130,997'), txt);
   assert(txt.includes('\u20B125,267,539'), 'picks newest row even if unsorted');
@@ -41,20 +41,20 @@ const FEED = {
 
   // 2. network failure: no crash, clear message, card line hidden
   p = await open(r => r.abort());
-  assert.strictEqual(await p.locator('#prizes li').count(), 0);
+  assert.strictEqual(await p.locator('#prizes li:not(.pending)').count(), 0);
   assert(/could not be loaded/.test(await p.locator('#prizeNote').innerText()));
   assert(await p.locator('#heroAmt').isHidden());
   assert(await p.locator('#generate').isEnabled());
 
   // 3. junk data is ignored, markup is never injected
   p = await open(r => r.fulfill({ json: { draws: [{ date: '<img src=x onerror=alert(1)>', jackpot: 5 }, { date: '2026-12-20', jackpot: 'abc' }, { date: '2026-12-20', jackpot: -4 }, null] } }));
-  assert.strictEqual(await p.locator('#prizes li').count(), 0);
+  assert.strictEqual(await p.locator('#prizes li:not(.pending)').count(), 0);
   p = await open(r => r.fulfill({ status: 500, body: 'oops' }));
-  assert.strictEqual(await p.locator('#prizes li').count(), 0);
+  assert.strictEqual(await p.locator('#prizes li:not(.pending)').count(), 0);
 
   // 4. one game failing still shows the others
   p = await open(r => /6-58/.test(r.request().url()) ? r.abort() : ok(r));
-  assert.strictEqual(await p.locator('#prizes li').count(), 4);
+  assert.strictEqual(await p.locator('#prizes li:not(.pending)').count(), 4);
 
   // 5. mobile: no horizontal overflow, even with a 10-digit prize
   for (const d of [{ viewport: { width: 320, height: 568 }, isMobile: true }, devices['Pixel 7']]) {

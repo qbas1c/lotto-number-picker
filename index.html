@@ -5,7 +5,13 @@
 <title>Lotto Number Picker</title>
 <meta name="theme-color" content="#0E1424">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Fonts load without blocking the first paint, so the page never shows an unfinished layout. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"></noscript>
+<style>html.booting main{visibility:hidden}</style>
+<script>document.documentElement.classList.add("booting");setTimeout(function(){document.documentElement.classList.remove("booting")},2500);</script>
 <style>
 /* Layout: one column. Game pills, jackpot hero, six number tiles, actions, jackpot list, bet-slip grid. Theme: Midnight Gold. */
 :root{
@@ -31,7 +37,8 @@ legend{padding:0;margin-bottom:8px;font-weight:600}
 .toggle input:checked+span{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
 .toggle input:focus-visible+span{outline:3px solid var(--fg);outline-offset:1px}
 .draw{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 16px;display:flex;flex-direction:column;gap:18px}
-h2{font:700 1.6rem/1.1 var(--display);margin:0}
+h2{font:700 1.6rem/1.1 var(--display);margin:0;overflow-wrap:anywhere}
+h1{overflow-wrap:anywhere}
 .balls{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .balls li{aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
   background:radial-gradient(circle at 35% 30%,#ffe58f,var(--ball) 55%,var(--ball-edge))}
@@ -40,9 +47,11 @@ h2{font:700 1.6rem/1.1 var(--display);margin:0}
 .balls.drop li{animation:drop .35s ease-out backwards;animation-delay:calc(var(--i)*60ms)}
 @keyframes drop{from{transform:translateY(-14px) scale(.8);opacity:0}}
 @media (prefers-reduced-motion:reduce){.balls.drop li{animation:none}}
-.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:10px}
+.actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(9.5rem,100%),1fr));gap:10px}
 .hero{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:22px 18px 18px;display:flex;flex-direction:column;gap:6px}
 .hero h2{font:600 .8rem/1.3 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#heroAmt[hidden]{display:block!important;visibility:hidden}
+#heroNote{min-height:3em}
 #heroAmt{font:700 clamp(2rem,10.5vw,2.75rem)/1.05 var(--display);color:var(--accent);font-variant-numeric:tabular-nums;letter-spacing:-.02em;overflow-wrap:anywhere}
 .when{display:flex;align-items:center;gap:10px;margin-top:12px;padding-top:14px;border-top:1px solid var(--line)}
 .when p{color:var(--fg);font-weight:600}
@@ -54,7 +63,8 @@ h2{font:700 1.6rem/1.1 var(--display);margin:0}
 button{font:700 1rem var(--body);padding:12px 14px;border-radius:12px;cursor:pointer;border:2px solid var(--accent)}
 button:focus-visible{outline:3px solid var(--fg);outline-offset:2px}
 #generate{background:var(--accent);color:var(--accent-fg)}
-#copy{background:transparent;color:var(--accent)}
+#copy,.more{background:transparent;color:var(--accent)}
+.more{align-self:stretch;width:100%}
 .slip{display:grid;grid-template-columns:repeat(auto-fill,minmax(2.1rem,1fr));gap:5px;margin:10px 0 0;padding:0;list-style:none}
 .slip li{text-align:center;padding:4px 0;border:1px solid var(--line);border-radius:6px;color:var(--muted);font:600 1rem var(--display);font-variant-numeric:tabular-nums}
 .slip li.on{background:var(--ball);border-color:var(--ball-edge);color:var(--ball-fg)}
@@ -73,14 +83,14 @@ small{color:var(--muted);font-size:.875rem}
 .view{display:flex;flex-direction:column;gap:24px}
 .day{display:flex;flex-direction:column;gap:14px;margin-top:12px}
 .result{display:flex;flex-direction:column;gap:6px}
-.result header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.result header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 12px}.result h3{min-width:0;overflow-wrap:anywhere}
 .result .balls{max-width:22rem;gap:6px}
 .result .balls b{font-size:clamp(1rem,4.5vw,1.35rem)}
 .result button{flex:none;font-size:.875rem;padding:4px 14px;min-height:44px;background:transparent;color:var(--accent)}
 form{display:flex;flex-direction:column;gap:12px}
 form label{display:flex;flex-direction:column;gap:4px;font-weight:600;min-width:0}
 input,select{font:400 1rem var(--body);padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);width:100%;min-width:0}
-.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:12px}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));gap:12px}
 #save{background:var(--accent);color:var(--accent-fg)}
 button:disabled,input:disabled,select:disabled{opacity:.55;cursor:not-allowed}
 body{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -96,7 +106,9 @@ input::-webkit-date-and-time-value{text-align:left}
 .prizes li[aria-current]{color:var(--accent)}
 .prizes b{font:700 1.1rem var(--display)}
 .prizes .amt{text-align:right;font:700 1.25rem var(--display);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.prizes small{grid-column:1/-1;color:var(--muted)}
+.prizes small{grid-column:1/-1;color:var(--muted);min-height:2.8em}
+.prizes li.pending{color:var(--muted)}
+#prizeNote{min-height:4.7em}
 @media (max-width:360px){h1{font-size:2.1rem}.draw{padding:16px 12px}.balls{gap:5px}}
 #formMsg,#storeMsg{color:var(--fg)}
 </style>
@@ -124,7 +136,7 @@ input::-webkit-date-and-time-value{text-align:left}
 
   <section class="hero" aria-labelledby="gameName">
     <h2 id="gameName"></h2>
-    <p id="heroAmt" hidden></p>
+    <p id="heroAmt" hidden>₹0</p>
     <p id="heroNote"></p>
     <div class="when">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="color:var(--accent);flex:none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -312,12 +324,16 @@ let prizes = {};            // max -> { date, jackpot, winners }
 let prizesLoaded = 0;       // ms timestamp of the last successful refresh
 let prizesFailed = false;
 
+const MAX_JACKPOT = 1e11;   // sanity limit: far above any real PCSO jackpot
+// True only for a YYYY-MM-DD string that is a real calendar day.
+const isRealDate = key => typeof key === "string" && /^\d{4}-\d{2}-\d{2}$/.test(key) && new Date(key + "T00:00:00Z").toISOString().slice(0, 10) === key;
+
 function latestDraw(json) {
   const rows = Array.isArray(json && json.draws) ? json.draws : [];
   let best = null;
   for (const r of rows) {
     const jackpot = Number(r && r.jackpot), winners = Number(r && r.winners);
-    if (!r || !/^\d{4}-\d{2}-\d{2}$/.test(r.date) || !Number.isFinite(jackpot) || jackpot <= 0) continue;
+    if (!r || !isRealDate(r.date) || !Number.isFinite(jackpot) || jackpot <= 0 || jackpot > MAX_JACKPOT) continue;
     if (!best || r.date > best.date) best = { date: r.date, jackpot, winners: Number.isFinite(winners) ? winners : 0 };
   }
   return best;
@@ -334,9 +350,9 @@ function prizeLine(g) {
 
 function renderPrizes() {
   const have = GAMES.filter(g => prizes[g.max]);
-  $("prizes").innerHTML = have.map(g => {
-    const p = prizes[g.max];
-    return `<li ${g.max === game.max ? 'aria-current="true"' : ""}><b>6/${g.max}</b><span class="amt">${peso(p.jackpot)}</span><small>${prizeLine(g)}</small></li>`;
+  $("prizes").innerHTML = GAMES.map(g => {
+    const p = prizes[g.max], wait = prizesFailed ? "Not available right now." : "Loading\u2026";
+    return `<li class="${p ? "" : "pending"}" ${g.max === game.max ? 'aria-current="true"' : ""}><b>6/${g.max}</b><span class="amt">${p ? peso(p.jackpot) : "\u2014"}</span><small>${p ? prizeLine(g) : wait}</small></li>`;
   }).join("");
   const note = $("prizeNote");
   if (!have.length) {
@@ -412,6 +428,7 @@ setInterval(sync, 15000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
 
 selectScheduled();
+document.documentElement.classList.remove("booting");   // first render is complete: show the page
 loadPrizes();
 setInterval(loadPrizes, 30 * 60 * 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - prizesLoaded > 5 * 60 * 1000) loadPrizes(); });
@@ -549,18 +566,26 @@ function resultRow(date, g) {
   return row;
 }
 
+let historyDays = 30;
 function renderResults() {
   const now = clock();
   const current = now.day < START ? START : now.day;
   $("currentTitle").textContent = `${current === now.day ? (now.drawn ? "Tonight" : "Today") : "First draw"}, ${longDate(current)}`;
   $("current").replaceChildren(...gamesOn(current).map(g => resultRow(current, g)));
 
+  // Past days are drawn in pages of 30 so a year of history never builds thousands of elements at once.
   const history = [];
-  const oldest = addDays(current, -365) > START ? addDays(current, -365) : START;
+  const oldest = addDays(current, -historyDays) > START ? addDays(current, -historyDays) : START;
   for (let d = addDays(current, -1); d >= oldest; d = addDays(d, -1)) {
     const block = el("section", undefined, "draw");
     block.append(el("h2", longDate(d)), ...gamesOn(d).map(g => resultRow(d, g)));
     history.push(block);
+  }
+  if (oldest > START) {
+    const more = el("button", "Show earlier draws", "more");
+    more.type = "button";
+    more.addEventListener("click", () => { historyDays += 30; renderResults(); });
+    history.push(more);
   }
   $("history").replaceChildren(...(history.length ? history : [el("p", "No past draws yet. Tonight's draw is the first one stored.")]));
 }
@@ -724,7 +749,7 @@ async function connect() {
   const hosted = Boolean(window.claude?.use);
   // Outside claude.ai, use shared storage when it is configured, otherwise this browser's storage.
   const shared = !hosted && Boolean(window.createCloudStore && window.firebaseConfig);
-  let store = null, user = null;
+  let store, user = null;
   if (hosted) [store, user] = await Promise.all([window.claude.use("db"), window.claude.use("user")]);
   else if (shared) {
     try { store = await window.createCloudStore(window.firebaseConfig); }

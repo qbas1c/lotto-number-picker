@@ -1,0 +1,18 @@
+index.html bytes: 38891
+firebase-store.js bytes: 6400
+picker ready at 4x CPU, slow feed (ms): 517
+DOMContentLoaded (ms): 233
+layout shift (CLS): 0.000
+100,000 draws of 6/58 (ms): 1141
+2,000 Generate clicks incl. render (ms): 1979
+stored results: 790
+DOM nodes, 365 days: 1389
+first results render at 4x CPU (ms): 80
+DOM nodes with every day shown: 14408
+one re-render at 4x CPU (ms): 89
+avg re-render over 10 (ms): 44
+heap growth over 24 h (KB): 72
+node growth: 20
+listener growth: 0
+jackpot requests in 24 h: 240
+requests after 20 visibility events: 0
